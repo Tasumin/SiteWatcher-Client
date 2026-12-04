@@ -122,7 +122,7 @@ def nvr_stream_loop():
                         if not r.ok:
                             print(f"[nvr] {stream.get('name')}: result HTTP {r.status_code}: {r.text[:250]}", flush=True)
                         elif not force_validation and r.json().get("confirmationPending") is True:
-                            delay=confirmation_delay(device)
+                            delay=confirmation_delay({**device,**stream}, r.json().get("confirmationDelaySeconds"))
                             if delay is not None:next_due[sid]=time.time()+delay
                         elif force_validation:
                             print(f"[nvr] validation {stream.get('name')}: {'PASS' if ok else 'FAIL'} {message}", flush=True)
