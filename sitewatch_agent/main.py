@@ -3,7 +3,7 @@ import os, time, threading, requests, base64, socket, uuid, sys, concurrent.futu
 from datetime import datetime, timezone
 from . import __version__
 from .checks import run_device, capture_snapshot
-from .rtsp_confirmation import direct_followup_delay
+from .rtsp_confirmation import confirmation_delay
 from .storage import Storage
 from .discovery import scan_network
 from .onvif import probe_onvif
@@ -118,6 +118,13 @@ def flush_queue():
     if not batch: return
     ids=[x[0] for x in batch]; results=[x[1] for x in batch]
     r=api("POST","/api/agent/results",json={"results":results,"version":__version__}); r.raise_for_status(); storage.delete(ids)
+    confirmations=r.json().get("confirmations") or {}
+    devices={d["id"]:d for d in config.get("devices",[])}
+    for device_id,pending in confirmations.items():
+        device=devices.get(device_id)
+        if device is None:continue
+        delay=confirmation_delay(device) if pending is True else max(5,int(device.get("checkIntervalSeconds",60)))
+        if delay is not None:next_due[device_id]=time.time()+delay
     print(f"[upload] sent {len(ids)} results", flush=True)
 
 def upload_snapshot(device,result):
@@ -283,8 +290,6 @@ def main():
             del in_flight[device_id]
             try:result=future.result()
             except Exception as e:result={"deviceId":device["id"],"deviceName":device["name"],"observedAt":datetime.now(timezone.utc).isoformat(),"overallOk":False,"latencyMs":None,"message":f"Agent check worker error: {e}","checks":[]}
-            delay=direct_followup_delay(device,result)
-            if delay is not None:next_due[device_id]=time.time()+delay
             storage.enqueue(result);print(f"[check] {device['name']}: {'UP' if result['overallOk'] else 'DOWN'} - {result['message']}",flush=True)
             sf=snapshot_in_flight.get(device_id)
             if sf and sf.done():snapshot_in_flight.pop(device_id,None)

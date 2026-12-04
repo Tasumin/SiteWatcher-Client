@@ -103,9 +103,6 @@ def nvr_stream_loop():
                     except RTSPProbeSkipped:
                         print(f"[nvr] RTSP probe skipped stream={sid} name={stream.get('name')} channel={channel} reason=viewing_window", flush=True)
                         continue
-                    if not force_validation and not ok:
-                        delay=confirmation_delay(device)
-                        if delay is not None:next_due[sid]=time.time()+delay
                     message = "RTSP stream available" if ok else (error or "RTSP stream unavailable")
                     payload = {
                         "deviceId": device["id"],
@@ -124,6 +121,9 @@ def nvr_stream_loop():
                         r = api("POST", "/api/agent/nvr-stream-results", json=payload)
                         if not r.ok:
                             print(f"[nvr] {stream.get('name')}: result HTTP {r.status_code}: {r.text[:250]}", flush=True)
+                        elif not force_validation and r.json().get("confirmationPending") is True:
+                            delay=confirmation_delay(device)
+                            if delay is not None:next_due[sid]=time.time()+delay
                         elif force_validation:
                             print(f"[nvr] validation {stream.get('name')}: {'PASS' if ok else 'FAIL'} {message}", flush=True)
                     except Exception as exc:
