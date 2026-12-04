@@ -118,12 +118,14 @@ def flush_queue():
     if not batch: return
     ids=[x[0] for x in batch]; results=[x[1] for x in batch]
     r=api("POST","/api/agent/results",json={"results":results,"version":__version__}); r.raise_for_status(); storage.delete(ids)
-    confirmations=r.json().get("confirmations") or {}
+    response=r.json()
+    confirmations=response.get("confirmations") or {}
+    confirmation_delays=response.get("confirmationDelays") or {}
     devices={d["id"]:d for d in config.get("devices",[])}
     for device_id,pending in confirmations.items():
         device=devices.get(device_id)
         if device is None:continue
-        delay=confirmation_delay(device) if pending is True else max(5,int(device.get("checkIntervalSeconds",60)))
+        delay=confirmation_delay(device, confirmation_delays.get(device_id)) if pending is True else max(5,int(device.get("checkIntervalSeconds",60)))
         if delay is not None:next_due[device_id]=time.time()+delay
     print(f"[upload] sent {len(ids)} results", flush=True)
 
