@@ -3,6 +3,7 @@ import os, time, threading, requests, base64, socket, uuid, sys, concurrent.futu
 from datetime import datetime, timezone
 from . import __version__
 from .checks import run_device, capture_snapshot
+from .rtsp_confirmation import direct_followup_delay
 from .storage import Storage
 from .discovery import scan_network
 from .onvif import probe_onvif
@@ -282,6 +283,8 @@ def main():
             del in_flight[device_id]
             try:result=future.result()
             except Exception as e:result={"deviceId":device["id"],"deviceName":device["name"],"observedAt":datetime.now(timezone.utc).isoformat(),"overallOk":False,"latencyMs":None,"message":f"Agent check worker error: {e}","checks":[]}
+            delay=direct_followup_delay(device,result)
+            if delay is not None:next_due[device_id]=time.time()+delay
             storage.enqueue(result);print(f"[check] {device['name']}: {'UP' if result['overallOk'] else 'DOWN'} - {result['message']}",flush=True)
             sf=snapshot_in_flight.get(device_id)
             if sf and sf.done():snapshot_in_flight.pop(device_id,None)

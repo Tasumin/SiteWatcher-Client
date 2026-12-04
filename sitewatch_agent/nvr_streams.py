@@ -7,6 +7,7 @@ import requests
 
 from .checks import RTSPProbeSkipped, rtsp, capture_snapshot
 from .viewing_window import is_viewing
+from .rtsp_confirmation import confirmation_delay
 
 SERVER = os.environ["SITEWATCH_SERVER_URL"].rstrip("/")
 TOKEN = os.environ["SITEWATCH_AGENT_TOKEN"]
@@ -102,6 +103,9 @@ def nvr_stream_loop():
                     except RTSPProbeSkipped:
                         print(f"[nvr] RTSP probe skipped stream={sid} name={stream.get('name')} channel={channel} reason=viewing_window", flush=True)
                         continue
+                    if not force_validation and not ok:
+                        delay=confirmation_delay(device)
+                        if delay is not None:next_due[sid]=time.time()+delay
                     message = "RTSP stream available" if ok else (error or "RTSP stream unavailable")
                     payload = {
                         "deviceId": device["id"],
