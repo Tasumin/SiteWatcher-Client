@@ -7,6 +7,7 @@ import requests
 
 from .checks import RTSPProbeSkipped, rtsp, capture_snapshot
 from .viewing_window import is_viewing
+from .rtsp_confirmation import confirmation_delay
 
 SERVER = os.environ["SITEWATCH_SERVER_URL"].rstrip("/")
 TOKEN = os.environ["SITEWATCH_AGENT_TOKEN"]
@@ -120,6 +121,9 @@ def nvr_stream_loop():
                         r = api("POST", "/api/agent/nvr-stream-results", json=payload)
                         if not r.ok:
                             print(f"[nvr] {stream.get('name')}: result HTTP {r.status_code}: {r.text[:250]}", flush=True)
+                        elif not force_validation and r.json().get("confirmationPending") is True:
+                            delay=confirmation_delay(device)
+                            if delay is not None:next_due[sid]=time.time()+delay
                         elif force_validation:
                             print(f"[nvr] validation {stream.get('name')}: {'PASS' if ok else 'FAIL'} {message}", flush=True)
                     except Exception as exc:
